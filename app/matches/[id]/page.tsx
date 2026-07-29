@@ -56,7 +56,7 @@ function CompleteView({
         <Link href="/" className="text-sm text-zinc-600 dark:text-zinc-400">
           ← Zurück
         </Link>
-        <h1 className="text-lg font-medium">Spiel</h1>
+        <h1 className="text-lg font-medium">Partie</h1>
         <Link
           href={`/matches/${match.id}/edit`}
           className="text-sm text-[var(--accent)]"

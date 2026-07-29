@@ -66,7 +66,7 @@ export default async function HomePage() {
         <hr className="border-[var(--border)]" />
 
         <Link href="/matches/new" className="block">
-          <Button fullWidth>+ Neues Spiel</Button>
+          <Button fullWidth>+ Neue Partie</Button>
         </Link>
 
         {inProgress ? (
@@ -76,7 +76,7 @@ export default async function HomePage() {
           >
             <div className="flex items-center justify-between">
               <span>
-                Spiel läuft — {inProgress.leftName} vs. {inProgress.rightName}{' '}
+                Partie läuft — {inProgress.leftName} vs. {inProgress.rightName}{' '}
                 ({inProgress.completedRounds}/{inProgress.roundCount})
               </span>
               <span aria-hidden>→</span>
@@ -86,11 +86,11 @@ export default async function HomePage() {
 
         <section className="flex flex-col gap-2 mt-4">
           <h2 className="text-sm uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-            Letzte Spiele
+            Letzte Partien
           </h2>
           {finished.length === 0 ? (
             <p className="text-zinc-500 dark:text-zinc-400 text-sm">
-              Noch keine abgeschlossenen Spiele.
+              Noch keine abgeschlossenen Partien.
             </p>
           ) : (
             <ul className="flex flex-col gap-2">

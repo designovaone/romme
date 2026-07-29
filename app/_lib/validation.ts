@@ -57,6 +57,15 @@ export const deleteMatchSchema = z.object({
   matchId: z.uuid(),
 });
 
+// Only the most recent round of an in-progress match may be deleted. The
+// client sends the id of the round it believes is last; the server re-derives
+// the real MAX(round_number) and refuses if they disagree, so the client never
+// gets to assert "this one is last".
+export const deleteLastRoundSchema = z.object({
+  matchId: z.uuid(),
+  roundId: z.uuid(),
+});
+
 // Match-level joker tracking: only the start joker (who lifted a joker off the
 // stack at the start). Per-player joker counts are now per-round (see
 // roundJokers above) and accumulate across the match.

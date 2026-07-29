@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { submitRound, discardMatch } from './actions';
+import { submitRound, discardMatch, deleteLastRound } from './actions';
 import { Button } from '../../_components/Button';
 import { NumberInput } from '../../_components/NumberInput';
 import { MatchExtras } from './MatchExtras';
@@ -42,6 +42,14 @@ export function MatchClient({ match }: { match: Match }) {
   const [error, setError] = useState<string | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [pending, start] = useTransition();
+  // Round deletion gets its own transition and error slot. Sharing `pending`
+  // would make the primary button read "Speichere…" during a delete — read at
+  // the card table as "my round was saved" — and the form's `error` renders
+  // far above these controls, where it would never be seen.
+  const [confirmDeleteRound, setConfirmDeleteRound] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deletePending, startDelete] = useTransition();
+  const busy = pending || deletePending;
 
   function onDiscard() {
     const fd = new FormData();
@@ -79,6 +87,7 @@ export function MatchClient({ match }: { match: Match }) {
     if (winner === null) return;
     const fd = new FormData(e.currentTarget);
     setError(null);
+    setDeleteError(null);
     start(async () => {
       const res = await submitRound({ error: null }, fd);
       if (res?.error) {
@@ -101,6 +110,46 @@ export function MatchClient({ match }: { match: Match }) {
   }
 
   const previous = [...match.rounds].sort((a, b) => a.roundNumber - b.roundNumber);
+  // Only the highest-numbered round is ever deletable — see deleteLastRound.
+  const lastRound = previous.length > 0 ? previous[previous.length - 1] : null;
+  const hasUnsavedEntry =
+    leftPoints !== '' ||
+    rightPoints !== '' ||
+    leftJokers !== '' ||
+    rightJokers !== '';
+
+  function onDeleteLastRound() {
+    if (!lastRound) return;
+    const fd = new FormData();
+    fd.set('matchId', match.id);
+    fd.set('roundId', lastRound.id);
+    setDeleteError(null);
+    startDelete(async () => {
+      const res = await deleteLastRound(fd);
+      setConfirmDeleteRound(false);
+      if (res?.error) {
+        setDeleteError(res.error);
+        // Every refusal means this screen is stale, and a stale round list is
+        // exactly what feeds a wrong roundNumber into the next submit. Refresh
+        // instead of just telling the user to.
+        router.refresh();
+        return;
+      }
+      // Deliberate, acknowledged reset (the confirm panel warns first): after
+      // the delete this form is for the round we just removed, so a half-typed
+      // entry would silently be misattributed to it.
+      setLeftPoints('');
+      setRightPoints('');
+      setLeftJokers('');
+      setRightJokers('');
+      try {
+        navigator.vibrate?.(15);
+      } catch {
+        // ignore
+      }
+      router.refresh();
+    });
+  }
 
   // Jokers accumulate game by game; the match total is the running sum.
   const leftJokerTotal = match.rounds.reduce((s, r) => s + (r.leftJokers ?? 0), 0);
@@ -242,16 +291,26 @@ export function MatchClient({ match }: { match: Match }) {
           </p>
         ) : null}
 
-        <Button type="submit" disabled={pending || !canSubmit} fullWidth>
+        <Button type="submit" disabled={busy || !canSubmit} fullWidth>
           {pending ? 'Speichere…' : 'Runde speichern'}
         </Button>
       </form>
 
       {previous.length > 0 ? (
         <section className="p-4 max-w-2xl mx-auto w-full">
-          <h2 className="text-xs uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-2">
-            Bisherige Runden
-          </h2>
+          <div className="flex items-center justify-between gap-3 mb-2">
+            <h2 className="text-xs uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+              Bisherige Runden
+            </h2>
+            {/* The edit screen already handles in-progress parties; it just had
+                no link. This is the fix for a wrong number in ANY round. */}
+            <Link
+              href={`/matches/${match.id}/edit`}
+              className="inline-flex items-center min-h-[44px] px-2 -mr-2 text-sm text-[var(--accent)]"
+            >
+              Bearbeiten
+            </Link>
+          </div>
           <ul className="font-mono tabular-nums text-sm flex flex-col gap-1">
             {previous.map((r) => (
               <li key={r.id}>
@@ -277,6 +336,70 @@ export function MatchClient({ match }: { match: Match }) {
               {initialOf(match.rightPlayer.name)} {rightJokerTotal}
             </p>
           ) : null}
+
+          {/* Deliberately subordinate to "Partie verwerfen" below: a small
+              right-aligned text button, not a second full-width ghost button.
+              Two look-alike destructive buttons one thumb-scroll apart — one
+              dropping a round, one destroying the partie — is a mis-tap
+              waiting to happen. */}
+          {lastRound ? (
+            <div className="mt-3 flex flex-col items-end gap-2">
+              {deleteError ? (
+                <p
+                  className="text-red-600 text-sm w-full text-left"
+                  role="alert"
+                >
+                  {deleteError}
+                </p>
+              ) : null}
+              {!confirmDeleteRound ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmDiscard(false);
+                    setDeleteError(null);
+                    setConfirmDeleteRound(true);
+                  }}
+                  disabled={busy}
+                  className="inline-flex items-center min-h-[44px] px-2 -mr-2 text-sm text-red-600 disabled:opacity-50"
+                >
+                  Runde {lastRound.roundNumber} löschen
+                </button>
+              ) : (
+                <div className="w-full flex flex-col gap-3 rounded-xl border border-[var(--border)] p-3">
+                  <p className="text-sm">
+                    Runde {lastRound.roundNumber} löschen? Die Punkte dieser
+                    Runde gehen verloren.
+                  </p>
+                  {hasUnsavedEntry ? (
+                    <p className="text-sm text-red-600">
+                      Achtung: Deine noch nicht gespeicherte Eingabe für Runde{' '}
+                      {nextRoundNumber} wird dabei zurückgesetzt.
+                    </p>
+                  ) : null}
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        setConfirmDeleteRound(false);
+                        setDeleteError(null);
+                      }}
+                      disabled={busy}
+                    >
+                      Abbrechen
+                    </Button>
+                    <Button
+                      variant="danger"
+                      onClick={onDeleteLastRound}
+                      disabled={busy}
+                    >
+                      {deletePending ? 'Lösche…' : 'Ja, löschen'}
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : null}
         </section>
       ) : null}
 
@@ -293,25 +416,28 @@ export function MatchClient({ match }: { match: Match }) {
           <Button
             variant="ghost"
             fullWidth
-            onClick={() => setConfirmDiscard(true)}
-            disabled={pending}
+            onClick={() => {
+              setConfirmDeleteRound(false);
+              setConfirmDiscard(true);
+            }}
+            disabled={busy}
           >
-            Spiel verwerfen
+            Partie verwerfen
           </Button>
         ) : (
           <div className="flex flex-col gap-3">
             <p className="text-sm">
-              Dieses Spiel verwerfen? Alle erfassten Runden gehen verloren.
+              Diese Partie verwerfen? Alle erfassten Runden gehen verloren.
             </p>
             <div className="grid grid-cols-2 gap-2">
               <Button
                 variant="secondary"
                 onClick={() => setConfirmDiscard(false)}
-                disabled={pending}
+                disabled={busy}
               >
                 Abbrechen
               </Button>
-              <Button variant="danger" onClick={onDiscard} disabled={pending}>
+              <Button variant="danger" onClick={onDiscard} disabled={busy}>
                 {pending ? 'Verwerfe…' : 'Ja, verwerfen'}
               </Button>
             </div>

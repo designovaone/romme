@@ -76,7 +76,7 @@ export function EditClient({ match }: { match: Match }) {
           setError(res.error);
         }
       } catch {
-        setError('Match konnte nicht gelöscht werden.');
+        setError('Partie konnte nicht gelöscht werden.');
       }
     });
   }
@@ -177,36 +177,49 @@ export function EditClient({ match }: { match: Match }) {
           />
         </div>
 
-        <div className="mt-8 pt-6 border-t border-[var(--border)]">
-          {!confirmDelete ? (
-            <Button
-              variant="danger"
-              fullWidth
-              onClick={() => setConfirmDelete(true)}
-            >
-              Match löschen
-            </Button>
-          ) : (
-            <div className="flex flex-col gap-3">
-              <p className="text-sm">
-                Wirklich löschen? Diese Aktion kann nicht rückgängig gemacht
-                werden.
-              </p>
-              <div className="grid grid-cols-2 gap-2">
-                <Button
-                  variant="secondary"
-                  onClick={() => setConfirmDelete(false)}
-                  disabled={pending}
-                >
-                  Abbrechen
-                </Button>
-                <Button variant="danger" onClick={onDelete} disabled={pending}>
-                  {pending ? 'Lösche…' : 'Ja, löschen'}
-                </Button>
+        {/* Whole-partie delete only on finished parties. This screen is now
+            reachable mid-game (MatchClient links here to fix a wrong number),
+            and this button hard-deletes every round — its confirm text was
+            written for finished parties and doesn't warn that a *running* game
+            would be destroyed. In-progress parties already have "Partie
+            verwerfen" on the round-entry screen, so nothing is lost. */}
+        {match.status === 'complete' ? (
+          <div className="mt-8 pt-6 border-t border-[var(--border)]">
+            {!confirmDelete ? (
+              <Button
+                variant="danger"
+                fullWidth
+                onClick={() => setConfirmDelete(true)}
+                disabled={pending}
+              >
+                Partie löschen
+              </Button>
+            ) : (
+              <div className="flex flex-col gap-3">
+                <p className="text-sm">
+                  Wirklich löschen? Diese Aktion kann nicht rückgängig gemacht
+                  werden.
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <Button
+                    variant="secondary"
+                    onClick={() => setConfirmDelete(false)}
+                    disabled={pending}
+                  >
+                    Abbrechen
+                  </Button>
+                  <Button
+                    variant="danger"
+                    onClick={onDelete}
+                    disabled={pending}
+                  >
+                    {pending ? 'Lösche…' : 'Ja, löschen'}
+                  </Button>
+                </div>
               </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        ) : null}
       </div>
     </main>
   );

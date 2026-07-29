@@ -69,13 +69,13 @@ export async function deleteMatch(
     matchId: formData.get('matchId'),
   });
   if (!parsed.success) {
-    return { error: 'Match konnte nicht gelöscht werden.' };
+    return { error: 'Partie konnte nicht gelöscht werden.' };
   }
   const db = getDb();
   try {
     await db.delete(matches).where(eq(matches.id, parsed.data.matchId));
   } catch {
-    return { error: 'Match konnte nicht gelöscht werden.' };
+    return { error: 'Partie konnte nicht gelöscht werden.' };
   }
   revalidatePath('/');
   redirect('/');

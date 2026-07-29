@@ -47,7 +47,7 @@ export function NewMatchForm({
         <Link href="/" className="text-sm text-zinc-600 dark:text-zinc-400">
           ← Zurück
         </Link>
-        <h1 className="text-lg font-medium">Neues Spiel</h1>
+        <h1 className="text-lg font-medium">Neue Partie</h1>
         <span className="w-10" />
       </header>
 
@@ -142,7 +142,7 @@ export function NewMatchForm({
         ) : null}
 
         <Button type="submit" disabled={pending} fullWidth>
-          {pending ? 'Starte…' : 'Spiel starten'}
+          {pending ? 'Starte…' : 'Partie starten'}
         </Button>
       </form>
     </main>
