@@ -90,6 +90,16 @@ export async function submitRound(
     return { error: 'Speichern fehlgeschlagen. Bitte erneut versuchen.' };
   }
 
+  // A partie is dated by when its first round is saved, not when "start" was
+  // tapped. Otherwise a partie started and left empty is resumed days later
+  // and lists under the old date (happened: started 14 Nov, played 4 Dec).
+  if (roundNumber === 1) {
+    await db
+      .update(matches)
+      .set({ playedAt: sql`now()` })
+      .where(eq(matches.id, matchId));
+  }
+
   // Complete on the number of rounds that actually exist, not on the round
   // number this request happened to carry. If a gap ever did slip through, the
   // match stays in_progress and remains fixable via delete/edit, instead of
